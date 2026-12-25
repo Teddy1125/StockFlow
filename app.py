@@ -55,18 +55,134 @@ def show_dashboard():
         )
 
 
-def show_products():
-    """Products page: every product with its value and stock status."""
-    st.title("Products")
+def show_flash_message():
+    """Show the confirmation left behind by the last add, edit or delete."""
+    message = st.session_state.pop("flash_message", None)
+    if message:
+        st.toast(message, icon=":material/check_circle:")
 
-    products = inventory.get_products()
-    st.caption(f"{len(products)} products in the catalog.")
 
+def finish_product_action(message):
+    """Close the open dialog and confirm the change on the refreshed page."""
+    st.session_state["flash_message"] = message
+    # Giving the table a new key makes it forget which row was selected.
+    st.session_state["products_table_version"] = (
+        st.session_state.get("products_table_version", 0) + 1
+    )
+    st.rerun()
+
+
+def product_form(product=None):
+    """The form shared by the Add and Edit dialogs.
+
+    `product` is None when adding, or the selected table row when editing.
+    """
+    is_new = product is None
+
+    with st.form("product_form", border=False):
+        sku = st.text_input(
+            "SKU",
+            value="" if is_new else product["sku"],
+            max_chars=inventory.MAX_SKU_LENGTH,
+            placeholder="For example ELE-006",
+        )
+        name = st.text_input(
+            "Product name",
+            value="" if is_new else product["name"],
+            max_chars=inventory.MAX_NAME_LENGTH,
+        )
+        category = st.selectbox(
+            "Category",
+            inventory.CATEGORIES,
+            index=0 if is_new else inventory.CATEGORIES.index(product["category"]),
+        )
+
+        price_column, quantity_column, minimum_column = st.columns(3)
+        unit_price = price_column.number_input(
+            "Unit price ($)",
+            min_value=0.0,
+            value=0.0 if is_new else float(product["unit_price"]),
+            step=0.01,
+            format="%.2f",
+        )
+        quantity = quantity_column.number_input(
+            "Stock quantity",
+            min_value=0,
+            value=0 if is_new else int(product["quantity"]),
+            step=1,
+        )
+        minimum_stock = minimum_column.number_input(
+            "Minimum stock level",
+            min_value=0,
+            value=0 if is_new else int(product["minimum_stock"]),
+            step=1,
+        )
+
+        submitted = st.form_submit_button(
+            "Add product" if is_new else "Save changes", type="primary"
+        )
+
+    if not submitted:
+        return
+
+    # The business rules live in inventory.py. A broken rule comes back as a
+    # ValidationError whose message is shown to the user.
+    try:
+        if is_new:
+            inventory.add_product(sku, name, category, unit_price, quantity, minimum_stock)
+        else:
+            inventory.update_product(
+                int(product["id"]), sku, name, category, unit_price, quantity, minimum_stock
+            )
+    except inventory.ValidationError as error:
+        st.error(str(error))
+        return
+
+    finish_product_action(f"{name.strip()} was {'added' if is_new else 'updated'}.")
+
+
+@st.dialog("Add product")
+def add_product_dialog():
+    product_form()
+
+
+@st.dialog("Edit product")
+def edit_product_dialog(product):
+    product_form(product)
+
+
+@st.dialog("Delete product")
+def delete_product_dialog(product):
+    """Ask for confirmation before removing a product from the catalog."""
+    st.write(f"Are you sure you want to delete **{product['name']}** ({product['sku']})?")
+    st.caption(
+        "The product is removed from the catalog and from all totals. "
+        "Its record is kept in the database, so this SKU cannot be used again."
+    )
+
+    cancel_column, delete_column = st.columns(2)
+    if cancel_column.button("Cancel", width="stretch"):
+        st.rerun()
+    if delete_column.button("Delete product", type="primary", width="stretch"):
+        try:
+            inventory.delete_product(int(product["id"]))
+        except inventory.ValidationError as error:
+            st.error(str(error))
+            return
+        finish_product_action(f"{product['name']} was deleted.")
+
+
+def show_products_table(products):
+    """Show the product table and return the row the user selected, if any."""
     # Color the Status column so problems stand out at a glance.
     styled_products = products.style.map(styles.status_cell_style, subset=["status"])
+    table_version = st.session_state.get("products_table_version", 0)
 
-    st.dataframe(
+    table = st.dataframe(
         styled_products,
+        key=f"products_table_{table_version}",
+        on_select="rerun",
+        selection_mode="single-row",
         hide_index=True,
         width="stretch",
         height="content",
@@ -84,6 +200,42 @@ def show_products():
             "status": st.column_config.TextColumn("Status"),
         },
     )
+
+    selected_rows = table.selection.rows
+    if not selected_rows:
+        return None
+    return products.iloc[selected_rows[0]]
+
+
+def show_product_actions(selected_product):
+    """Show the Add, Edit and Delete buttons. Each one opens a dialog."""
+    nothing_selected = selected_product is None
+
+    if st.button("Add product", icon=":material/add:", type="primary"):
+        add_product_dialog()
+    if st.button("Edit", icon=":material/edit:", disabled=nothing_selected):
+        edit_product_dialog(selected_product)
+    if st.button("Delete", icon=":material/delete:", disabled=nothing_selected):
+        delete_product_dialog(selected_product)
+
+
+def show_products():
+    """Products page: view, add, edit and delete products."""
+    show_flash_message()
+    products = inventory.get_products()
+
+    st.title("Products")
+    st.caption(
+        f"{len(products)} products in the catalog. Select a row to edit or delete it."
+    )
+
+    # The buttons sit above the table but depend on the row selected in it,
+    # so their space is reserved here and filled in after the table is drawn.
+    actions = st.container(horizontal=True)
+
+    selected_product = show_products_table(products)
+    with actions:
+        show_product_actions(selected_product)
 
 
 def show_sidebar(pages):

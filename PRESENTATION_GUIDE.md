@@ -4,7 +4,7 @@ A step-by-step script for demonstrating Git and GitHub with the StockFlow
 application. Each milestone lists the exact commands to type, what each
 command does, and what the audience should see.
 
-This guide grows with the project. Milestone 1 and the general feature
+This guide grows with the project. Milestones 1 and 2 and the general feature
 workflow are complete below. The detailed steps for each later milestone are
 added when that milestone is built.
 
@@ -14,7 +14,8 @@ added when that milestone is built.
 2. [Before the presentation](#2-before-the-presentation)
 3. [Milestone 1: Initial application](#3-milestone-1-initial-application)
 4. [The feature branch workflow](#4-the-feature-branch-workflow)
-5. [Upcoming milestones](#5-upcoming-milestones)
+5. [Milestone 2: Product management](#5-milestone-2-product-management)
+6. [Upcoming milestones](#6-upcoming-milestones)
 
 ---
 
@@ -306,11 +307,180 @@ the history, showing where the branch split off and rejoined.
 
 ---
 
-## 5. Upcoming milestones
+## 5. Milestone 2: Product management
+
+**Goal:** build a feature on its own branch, publish the branch, and merge it
+through a pull request. This is the first complete trip around the workflow
+in section 4.
+
+The commands below use the names in this repository: the stable branch is
+`master` and the feature branch is `product_management`.
+
+**What changes in the application**
+
+- The Products page gains three buttons: **Add product**, **Edit**, **Delete**
+- The table has a checkbox on each row. Selecting a row enables Edit and Delete
+- Add and Edit open a form in a dialog
+- Delete asks for confirmation first
+- Invalid input is rejected with a clear message
+- A short confirmation appears after every change
+
+**What changes in the code**
+
+| File | Change |
+|------|--------|
+| `inventory.py` | `validate_product`, `add_product`, `update_product`, `delete_product` |
+| `app.py` | The form, the three dialogs and the action buttons |
+| `tests/test_inventory.py` | 18 new tests for adding, validating, editing and deleting |
+
+### Step 1: Show where you are (local)
+
+```
+git branch
+git status
+```
+
+`git branch` lists the branches and marks the current one with `*`.
+`git status` shows the three modified files in red: changed, but not yet
+staged.
+
+### Step 2: Demonstrate the feature
+
+With the app running, on the Products page:
+
+1. Click **Add product**. Enter SKU `ELE-001` and any name, then submit.
+   The app refuses: "SKU ELE-001 is already used by Dell 27-inch Monitor."
+2. Change the SKU to `ELE-006`, name `Portable Projector`, price `349.50`,
+   quantity `7`, minimum `3`. Submit. The count goes from 20 to 21 and the
+   new product is at the bottom of the table.
+3. Tick the row for **External SSD 1TB** (Low Stock). Click **Edit**, change
+   the minimum stock level from `10` to `2`, and save. Its status turns from
+   Low Stock to In Stock, because 6 is now above the minimum.
+4. Tick **HD Webcam 1080p**. Click **Delete**, read the confirmation, and
+   confirm. The count returns to 20.
+5. Open the Dashboard. The four numbers have changed to match.
+
+### Step 3: Review the change (local)
+
+```
+git diff --stat
+git diff inventory.py
+```
+
+`--stat` gives a summary: which files changed and by how many lines.
+`git diff inventory.py` shows the new functions in green. Scroll to
+`delete_product` and point out that it runs `UPDATE ... SET is_active = 0`
+rather than `DELETE`: the product is hidden, not erased. Press `q` to leave
+the diff.
+
+### Step 4: Run the tests (local)
+
+```
+pytest
+```
+
+Expect `28 passed`. Tests are the evidence that the feature works, and they
+will warn us if a later change breaks it.
+
+### Step 5: Commit (local)
+
+```
+git add .
+git status
+git commit -m "feat: implement product management operations"
+git log --oneline --graph --all
+```
+
+The log now shows `product_management` one commit ahead of `master`.
+
+Now prove that the feature exists only on this branch:
+
+```
+git switch master
+```
+
+The browser refreshes and the three buttons are gone: `master` still holds
+the Milestone 1 application. The product you added is still in the table,
+because the database is not part of Git.
+
+```
+git switch product_management
+```
+
+The buttons are back. Switching branches swaps the files on disk, which is
+why it is safest to commit before switching.
+
+### Step 6: Push (local to remote)
+
+If `master` has not been uploaded yet, push it first. A pull request needs
+the base branch to exist on GitHub:
+
+```
+git push -u origin master
+```
+
+Then push the feature branch:
+
+```
+git push -u origin product_management
+```
+
+### Step 7: Pull request and merge (remote)
+
+Follow steps 6 and 7 of section 4 with base `master` and compare
+`product_management`. A good description for this pull request:
+
+```
+Adds product management to the Products page.
+
+- Add, edit and delete products from dialogs
+- Deleting hides the product but keeps its record
+- Validation: required fields, unique SKU, no negative values
+- 18 new tests
+
+How to test: run the app, open Products, add a product with SKU ELE-001
+and confirm the duplicate is rejected.
+```
+
+In the **Files changed** tab, show that reviewers can comment on a single
+line. Then merge and delete the branch on GitHub.
+
+### Step 8: Update your computer (remote to local)
+
+```
+git switch master
+git pull
+git branch -d product_management
+git log --oneline --graph
+```
+
+The browser refreshes and `master` now has the buttons.
+
+Before the next milestone, restore the sample data:
+
+```
+python reset_demo.py
+```
+
+### What to tell the audience
+
+- The feature was built without touching the stable branch. Anyone using
+  `master` was unaffected until the merge.
+- The database file is not in Git, so it does not change when you switch
+  branches. Only the code does.
+- A pull request is a conversation about a change before it is accepted.
+- Deleting data is rarely a true delete in business software. Hiding a
+  record keeps the audit trail intact.
+- Validation lives in `inventory.py`, not in the form, so the same rules
+  apply no matter how the function is called. That is also what makes it
+  testable.
+
+---
+
+## 6. Upcoming milestones
 
 | Milestone | Branch | Commit message |
 |-----------|--------|----------------|
-| 2. Product management | `feature/product-management` | `feat: implement product management operations` |
 | 3. Stock transactions | `feature/stock-transactions` | `feat: add stock movement and transaction history` |
 | 4. Dashboard visualization | `feature/dashboard-charts` | `feat: enhance dashboard with inventory analytics` |
 | 5. Search and filters | `feature/product-search` | `feat: add product search and filtering` |
