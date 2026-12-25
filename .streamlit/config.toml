@@ -1,0 +1,26 @@
+# StockFlow theme. A fixed light theme keeps the app looking the same
+# on every computer, which matters when sharing the screen.
+
+[theme]
+base = "light"
+primaryColor = "#2563EB"
+backgroundColor = "#F5F7FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+
+[theme.sidebar]
+backgroundColor = "#0F172A"
+secondaryBackgroundColor = "#1E293B"
+textColor = "#E2E8F0"
+
+[client]
+# Hide the developer menu for a cleaner look.
+toolbarMode = "minimal"
+
+[server]
+# Refresh the app automatically when a file changes, for example
+# after switching Git branches.
+runOnSave = true
+
+[browser]
+gatherUsageStats = false

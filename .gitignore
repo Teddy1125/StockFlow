@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local database (created automatically when the app starts)
+data/*.db
+data/*.db-journal
+
+# Streamlit secrets (never commit credentials)
+.streamlit/secrets.toml
+
+# Editors and operating system files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
