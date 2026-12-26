@@ -16,6 +16,9 @@ Available now:
 - Dashboard with four key metrics: total products, total stock quantity,
   total inventory value and low-stock products
 - Product list showing price, stock, inventory value and status
+- Add, edit and delete products, with a confirmation before deleting
+- Input validation: required fields, unique SKUs, no negative prices or
+  quantities
 - Automatic inventory status: In Stock, Low Stock or Out of Stock
 - Local SQLite database created automatically on first run
 - 20 sample products across five categories
@@ -24,7 +27,6 @@ Planned:
 
 | Milestone | Feature |
 |-----------|---------|
-| 2 | Add, edit and delete products |
 | 3 | Stock In / Stock Out transactions with history |
 | 4 | Dashboard charts, low-stock alerts and recent transactions |
 | 5 | Product search and filters |
@@ -38,6 +40,13 @@ Planned:
 | Out of Stock | Quantity is zero |
 | Low Stock | Quantity is above zero and at or below the minimum stock level |
 | In Stock | Quantity is above the minimum stock level |
+
+### How deleting works
+
+Deleting a product hides it rather than erasing it. The row stays in the
+database marked as inactive, so it no longer appears in lists or totals, but
+its record and history are preserved. Because of this, the SKU of a deleted
+product cannot be reused.
 
 ## Technology stack
 
